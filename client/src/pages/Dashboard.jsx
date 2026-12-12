@@ -349,7 +349,10 @@ function Dashboard() {
             onClick={fetchItems}
             disabled={loading}
           >
-            <RefreshCw size={18} />
+            <RefreshCw
+              size={18}
+              className={loading ? "retry-spinner" : ""}
+            />
             {loading ? "Loading..." : "Refresh"}
           </button>
 
@@ -358,15 +361,23 @@ function Dashboard() {
 
       {/* Error Message */}
       {error && (
-        <div className="form-error" role="alert">
-          {error}
+        <div className="dashboard-error" role="alert">
+          <div className="dashboard-error-message">
+            <AlertTriangle size={19} />
+            <span>{error}</span>
+          </div>
 
           <button
             type="button"
             onClick={fetchItems}
             className="retry-btn"
+            disabled={loading}
           >
-            Retry
+            <RefreshCw
+              size={16}
+              className={loading ? "retry-spinner" : ""}
+            />
+            {loading ? "Retrying..." : "Retry"}
           </button>
         </div>
       )}

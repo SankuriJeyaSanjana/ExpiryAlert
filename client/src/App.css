@@ -962,3 +962,81 @@ td {
   font-weight: 700;
   line-height: 1;
 }
+
+/* Dashboard Error Message */
+.dashboard-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  margin-bottom: 22px;
+  background: #fff1f0;
+  border: 1px solid #ffd5d2;
+  border-radius: 10px;
+  color: #c03935;
+}
+
+.dashboard-error-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Retry Button */
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #7056d8;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+  white-space: nowrap;
+}
+
+.retry-btn:hover:not(:disabled) {
+  background: #5940bd;
+  transform: translateY(-1px);
+}
+
+.retry-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.retry-btn:focus-visible {
+  outline: 3px solid rgba(112, 86, 216, 0.25);
+  outline-offset: 3px;
+}
+
+/* Refresh icon animation */
+.retry-spinner {
+  animation: retry-spin 1s linear infinite;
+}
+
+@keyframes retry-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Responsive error message */
+@media (max-width: 600px) {
+  .dashboard-error {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .retry-btn {
+    align-self: flex-end;
+  }
+}
