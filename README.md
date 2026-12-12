@@ -352,7 +352,9 @@ Stores notification information such as:
 **Sankuri Jeya Sanjana**
 
 B.Tech – Computer Science and Engineering
+
 College: SRK Institute of Technology, Vijayawada, AP
+
 Training Institute: Codegnan – Java Full Stack Training
 
 **GitHub:** https://github.com/SankuriJeyaSanjana
