@@ -1,4 +1,9 @@
 # ExpiryAlert – Smart Expiry Management
+## 🚀 Live Demo
+
+**Live Application:** https://client-ten-nu-82.vercel.app
+
+**GitHub Repository:** https://github.com/SankuriJeyaSanjana/ExpiryAlert
 
 ## 1. Project Overview
 
