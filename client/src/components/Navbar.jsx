@@ -1,20 +1,36 @@
 
 import { useEffect, useState } from "react";
 import { Bell, Search } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import API from "../services/api";
 
 function Navbar() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(
+    searchParams.get("search") || ""
+  );
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    let controller;
+
     const fetchUnreadCount = async () => {
+      controller?.abort();
+      controller = new AbortController();
+
       try {
-        const response = await API.get("/notifications");
-        setUnreadCount(response.data.unreadCount || 0);
+        const response = await API.get("/notifications", {
+          signal: controller.signal,
+        });
+        if (active) {
+          setUnreadCount(response.data.unreadCount || 0);
+        }
       } catch (error) {
-        console.error("Unable to fetch unread count:", error);
+        if (error.code !== "ERR_CANCELED") {
+          console.error("Unable to fetch unread count:", error);
+        }
       }
     };
 
@@ -30,12 +46,20 @@ function Navbar() {
     );
 
     return () => {
+      active = false;
+      controller?.abort();
       window.removeEventListener(
         "expiryNotificationsUpdated",
         handleNotificationUpdate
       );
     };
   }, []);
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    navigate(query ? `/items?search=${encodeURIComponent(query)}` : "/items");
+  };
 
   return (
     <header className="navbar">
@@ -45,10 +69,16 @@ function Navbar() {
       </div>
 
       <div className="navbar-actions">
-        <div className="search-box">
+        <form className="search-box" onSubmit={handleSearch}>
           <Search size={18} />
-          <input type="text" placeholder="Search items..." />
-        </div>
+          <input
+            type="search"
+            placeholder="Search items..."
+            aria-label="Search inventory items"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+          />
+        </form>
 
         <button
           className="notification-btn"

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Package,
@@ -12,90 +12,12 @@ import {
   Bell,
 } from "lucide-react";
 import API from "../services/api";
-
-// Convert a date into a calendar-day timestamp.
-const getDateTimestamp = (value) => {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  return Date.UTC(
-    date.getUTCFullYear(),
-    date.getUTCMonth(),
-    date.getUTCDate()
-  );
-};
-
-// Calculate remaining days until expiry.
-const getDaysLeft = (expiryDate) => {
-  const today = new Date();
-
-  const todayTimestamp = Date.UTC(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  );
-
-  const expiryTimestamp = getDateTimestamp(expiryDate);
-
-  if (expiryTimestamp === null) {
-    return null;
-  }
-
-  return Math.round(
-    (expiryTimestamp - todayTimestamp) /
-      (1000 * 60 * 60 * 24)
-  );
-};
-
-// Determine expiry status using reminder settings.
-const getExpiryStatus = (item) => {
-  const daysLeft = getDaysLeft(item.expiryDate);
-
-  if (daysLeft === null) {
-    return {
-      label: "Invalid Date",
-      className: "status-expired",
-    };
-  }
-
-  if (daysLeft < 0) {
-    return {
-      label: "Expired",
-      className: "status-expired",
-    };
-  }
-
-  const reminderDays = Math.max(
-    0,
-    Number(item.reminderDays ?? 7)
-  );
-
-  if (daysLeft <= reminderDays) {
-    return {
-      label: "Expiring Soon",
-      className: "status-soon",
-    };
-  }
-
-  return {
-    label: "Safe",
-    className: "status-safe",
-  };
-};
-
-// Format dates safely.
-const formatDate = (value) => {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Invalid Date";
-  }
-
-  return date.toLocaleDateString();
-};
+import {
+  formatDate,
+  getDateTimestamp,
+  getDaysLeft,
+  getExpiryStatus,
+} from "../utils/expiry";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -103,6 +25,8 @@ function Dashboard() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [permissionMessage, setPermissionMessage] = useState("");
+  const itemsRequest = useRef({ controller: null, id: 0 });
 
   // Browser notification permission.
   const [notificationPermission, setNotificationPermission] =
@@ -121,7 +45,7 @@ function Dashboard() {
   const enableNotifications = async () => {
     if (!("Notification" in window)) {
       setNotificationPermission("unsupported");
-      alert("Your browser does not support notifications.");
+      setPermissionMessage("Your browser does not support notifications.");
       return;
     }
 
@@ -129,15 +53,16 @@ function Dashboard() {
       const permission = await Notification.requestPermission();
 
       setNotificationPermission(permission);
+      setPermissionMessage(
+        permission === "denied"
+          ? "Notifications are blocked. Enable them in your browser settings."
+          : ""
+      );
 
       if (permission === "granted") {
         new Notification("ExpiryAlert", {
           body: "Browser notifications are now enabled!",
         });
-      } else if (permission === "denied") {
-        alert(
-          "Notifications are blocked. Please enable them in browser settings."
-        );
       }
     } catch (notificationError) {
       console.error(
@@ -145,34 +70,87 @@ function Dashboard() {
         notificationError
       );
 
-      alert("Unable to enable notifications.");
+      setPermissionMessage("Unable to enable browser notifications.");
     }
   };
 
   // Fetch items from backend.
   const fetchItems = async () => {
+    itemsRequest.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = itemsRequest.current.id + 1;
+    itemsRequest.current = { controller, id: requestId };
+
     try {
       setLoading(true);
       setError("");
 
-      const response = await API.get("/items");
+      const response = await API.get("/items", {
+        signal: controller.signal,
+      });
 
-      setItems(response.data.data || []);
+      if (itemsRequest.current.id === requestId) {
+        setItems(response.data.data || []);
+      }
     } catch (fetchError) {
-      console.error("Dashboard fetch error:", fetchError);
+      if (fetchError.code !== "ERR_CANCELED") {
+        console.error("Dashboard fetch error:", fetchError);
 
-      setError(
-        fetchError.response?.data?.message ||
-          "Unable to load dashboard data. Please try again."
-      );
+        if (itemsRequest.current.id === requestId) {
+          setError(
+            fetchError.response?.data?.message ||
+              "Unable to load dashboard data. Please try again."
+          );
+        }
+      }
     } finally {
-      setLoading(false);
+      if (itemsRequest.current.id === requestId) {
+        setLoading(false);
+      }
     }
   };
 
   // Load items when dashboard opens.
   useEffect(() => {
-    fetchItems();
+    const controller = new AbortController();
+    const requestId = itemsRequest.current.id + 1;
+    itemsRequest.current = { controller, id: requestId };
+
+    const loadItems = async () => {
+      try {
+        const response = await API.get("/items", {
+          signal: controller.signal,
+        });
+
+        if (itemsRequest.current.id === requestId) {
+          setItems(response.data.data || []);
+        }
+      } catch (fetchError) {
+        if (
+          fetchError.code !== "ERR_CANCELED" &&
+          itemsRequest.current.id === requestId
+        ) {
+          console.error("Dashboard fetch error:", fetchError);
+          setError(
+            fetchError.response?.data?.message ||
+              "Unable to load dashboard data. Please try again."
+          );
+        }
+      } finally {
+        if (itemsRequest.current.id === requestId) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadItems();
+
+    return () => {
+      itemsRequest.current.controller?.abort();
+      if (itemsRequest.current.id === requestId) {
+        itemsRequest.current.id += 1;
+      }
+    };
   }, []);
 
   // Automatically show expiry notifications.
@@ -188,7 +166,7 @@ function Dashboard() {
     items.forEach((item) => {
       const daysLeft = getDaysLeft(item.expiryDate);
 
-      if (daysLeft === null || daysLeft < 0) {
+      if (daysLeft === null) {
         return;
       }
 
@@ -197,12 +175,17 @@ function Dashboard() {
         Number(item.reminderDays ?? 7)
       );
 
-      if (daysLeft > reminderDays) {
+      const isExpired = daysLeft < 0;
+      const isExpiringSoon = daysLeft >= 0 && daysLeft <= reminderDays;
+
+      if (!isExpired && !isExpiringSoon) {
         return;
       }
 
       const notificationKey =
-        `expiry-alert-${item._id}-${item.expiryDate}`;
+        `expiry-alert-${item._id}-${item.expiryDate}-${
+          isExpired ? "expired" : "expiring-soon"
+        }`;
 
       try {
         // Prevent duplicate notifications.
@@ -210,17 +193,21 @@ function Dashboard() {
           return;
         }
 
-        const message =
-          daysLeft === 0
-            ? `${item.itemName} expires today!`
-            : `${item.itemName} expires in ${daysLeft} ${
-                daysLeft === 1 ? "day" : "days"
-              }.`;
+        const message = isExpired
+          ? `${item.itemName} has expired.`
+          : daysLeft === 0
+          ? `${item.itemName} expires today!`
+          : `${item.itemName} expires in ${daysLeft} ${
+              daysLeft === 1 ? "day" : "days"
+            }.`;
 
-        new Notification("ExpiryAlert Reminder", {
+        new Notification(
+          isExpired ? "ExpiryAlert: Item Expired" : "ExpiryAlert Reminder",
+          {
           body: message,
-          icon: "/favicon.ico",
-        });
+            icon: "/favicon.svg",
+          }
+        );
 
         localStorage.setItem(notificationKey, "shown");
       } catch (notificationError) {
@@ -358,6 +345,12 @@ function Dashboard() {
 
         </div>
       </div>
+
+      {permissionMessage && (
+        <p className="form-error" role="status">
+          {permissionMessage}
+        </p>
+      )}
 
       {/* Error Message */}
       {error && (

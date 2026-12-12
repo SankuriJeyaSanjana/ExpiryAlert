@@ -67,11 +67,14 @@ function AddItem() {
         notes: formData.notes.trim(),
       });
 
-      alert("Item added successfully!");
-      navigate("/items");
+      window.dispatchEvent(new Event("expiryNotificationsUpdated"));
+      navigate("/items", {
+        state: { successMessage: "Item added successfully." },
+      });
     } catch (error) {
       console.error("Add item error:", error);
       setError(
+        error.response?.data?.errors?.join(" ") ||
         error.response?.data?.message ||
         "Unable to add item. Please try again."
       );

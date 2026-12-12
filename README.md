@@ -1,21 +1,23 @@
 # ExpiryAlert – Smart Expiry Management
 
-## Project Overview
+## 1. Project Overview
 
-ExpiryAlert is a MERN stack web application designed to help users manage products and track their expiration dates. It allows users to maintain an inventory, monitor products that are expiring soon, and receive notifications to avoid wasting expired products.
+ExpiryAlert is a MERN stack web application designed to help users manage inventory and track product expiration dates. It provides a centralized dashboard, expiry alerts, inventory search, category filtering, and notifications to help users avoid using expired products and reduce waste.
 
-## Features
+## 2. Features
 
-- **Dashboard:** View total items, expired items, expiring soon items, and safe items.
+- **Dashboard:** View total inventory, expired items, expiring soon items, and safe items.
 - **Inventory Management:** Add, view, update, delete, and search inventory items.
 - **Category Filtering:** Filter products by Food, Medicine, Cosmetics, and Other.
-- **Expiry Tracking:** Automatically identify expired and soon-to-expire items.
-- **Notification Centre:** View notifications, mark individual notifications as read, and mark all as read.
-- **Browser Notifications:** Receive browser alerts for upcoming expirations when the dashboard is open and notifications are enabled.
+- **Expiry Tracking:** Automatically calculate expiry status using configurable reminder days.
+- **Notification Centre:** View expiry notifications and mark individual or all notifications as read.
+- **Browser Notifications:** Receive browser alerts for expired and expiring items when notifications are enabled.
+- **Automatic Notification Updates:** Refresh notification counts when inventory changes.
 - **Input Validation:** Validate item details, quantities, and dates.
 - **Error Handling:** Handle invalid inputs, unknown routes, and API errors.
+- **Responsive Interface:** Navigate the application through a dashboard, sidebar, and inventory pages.
 
-## Technology Stack
+## 3. Technology Stack
 
 | Technology | Purpose |
 |---|---|
@@ -27,28 +29,34 @@ ExpiryAlert is a MERN stack web application designed to help users manage produc
 | Axios | API communication |
 | React Router | Frontend navigation |
 | CSS | User interface styling |
+| Vite | Frontend development and build tool |
 | Jest | Automated testing |
 | Supertest | API endpoint testing |
 
-## Project Structure
+## 4. Project Structure
 
 ```text
 ExpiryAlert/
 │
 ├── client/
 │   ├── public/
-│   └── src/
-│       ├── pages/
-│       │   ├── Dashboard.jsx
-│       │   ├── Items.jsx
-│       │   ├── AddItem.jsx
-│       │   └── Notifications.jsx
-│       ├── components/
-│       ├── services/
-│       │   └── api.js
-│       ├── App.jsx
-│       ├── App.css
-│       └── index.css
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── Navbar.jsx
+│   │   │   └── Sidebar.jsx
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Items.jsx
+│   │   │   ├── AddItem.jsx
+│   │   │   └── Notifications.jsx
+│   │   ├── services/
+│   │   │   └── api.js
+│   │   ├── utils/
+│   │   │   └── expiry.js
+│   │   ├── App.jsx
+│   │   ├── App.css
+│   │   └── index.css
+│   └── package.json
 │
 ├── server/
 │   ├── config/
@@ -70,33 +78,48 @@ ExpiryAlert/
 │   ├── server.js
 │   └── package.json
 │
+├── screenshots/
+│   ├── dashboard.png
+│   ├── items.png
+│   ├── add-item.png
+│   ├── notifications.png
+│   └── code0/
+│       ├── architecture-review.png
+│       ├── backend-review.png
+│       ├── frontend-review.png
+│       ├── implementation-plan.png
+│       └── testing-results.png
+│
 ├── .gitignore
 └── README.md
 ```
 
-## Installation and Setup
+## 5. Installation and Setup
 
 ### Prerequisites
 
 - Node.js and npm
 - MongoDB Atlas account
 - Visual Studio Code
+- Git
 
-### 1. Clone the Repository
+### Step 1: Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/SankuriJeyaSanjana/ExpiryAlert.git
 cd ExpiryAlert
 ```
 
-### 2. Backend Setup
+### Step 2: Backend Setup
+
+Navigate to the server directory:
 
 ```bash
 cd server
 npm install
 ```
 
-Create a `.env` file inside the `server` folder:
+Create a `.env` file inside the `server` directory:
 
 ```env
 PORT=5000
@@ -104,15 +127,17 @@ MONGO_URI=your_mongodb_connection_string
 NODE_ENV=development
 ```
 
-Replace the MongoDB connection string with your own MongoDB Atlas connection string.
+Replace the placeholder with your MongoDB Atlas connection string.
 
-### 3. Start the Backend
+Never commit your `.env` file or expose database credentials.
+
+### Step 3: Start the Backend
 
 ```bash
-npm run dev
+npm start
 ```
 
-The backend server runs at:
+The backend runs at:
 
 `http://localhost:5000`
 
@@ -120,13 +145,24 @@ API health check:
 
 `http://localhost:5000/api/health`
 
-### 4. Frontend Setup
+### Step 4: Frontend Setup
 
-Open another terminal:
+Open another terminal from the project root:
 
 ```bash
 cd client
 npm install
+```
+
+Create a `.env` file inside the `client` directory:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000
+```
+
+Start the frontend:
+
+```bash
 npm run dev
 ```
 
@@ -134,16 +170,16 @@ The frontend runs at:
 
 `http://localhost:5173`
 
-## API Endpoints
+## 6. API Endpoints
 
 ### Items API
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/items` | Retrieve all items |
-| POST | `/api/items` | Add a new item |
-| PUT | `/api/items/:id` | Update an item |
-| DELETE | `/api/items/:id` | Delete an item |
+| GET | `/api/items` | Retrieve all inventory items |
+| POST | `/api/items` | Create a new inventory item |
+| PUT | `/api/items/:id` | Update an inventory item |
+| DELETE | `/api/items/:id` | Delete an inventory item |
 
 ### Notifications API
 
@@ -159,53 +195,168 @@ The frontend runs at:
 |---|---|---|
 | GET | `/api/health` | Check backend availability |
 
-## Automated Testing
+## 7. Application Screenshots
+
+### 7.1 Dashboard
+
+The dashboard provides an overview of inventory items, expiry statistics, and recent expiry alerts.
+
+![ExpiryAlert Dashboard](screenshots/dashboard.png)
+
+### 7.2 Inventory Management
+
+Users can view, search, filter, update, and delete inventory items.
+
+![ExpiryAlert Inventory](screenshots/items.png)
+
+### 7.3 Add New Item
+
+Users can add products with category, quantity, purchase date, expiry date, and reminder settings.
+
+![ExpiryAlert Add Item](screenshots/add-item.png)
+
+### 7.4 Notifications
+
+The notification centre displays expired and expiring-soon items and provides read-status management.
+
+![ExpiryAlert Notifications](screenshots/notifications.png)
+
+## 8. Automated Testing
 
 The backend uses Jest and Supertest for automated API testing.
 
-Run the tests from the server directory:
+Run tests from the server directory:
 
 ```bash
-npm test
+npm test -- --runInBand
 ```
 
-Current test coverage includes:
+### Latest Verified Test Results
 
-- API health check
-- Unknown route handling
-- Invalid JSON handling
-- Item creation and validation
-- Item retrieval
-- Item updating and deletion
-- Notification retrieval
-- Marking notifications as read
+- **Test suites passed:** 3
+- **Tests passed:** 23
+- **Tests failed:** 0
 
-**Current test status:** 14 tests passed across 3 test suites.
+The tests cover:
 
-## Database
+- API health checks.
+- Unknown route handling.
+- Invalid JSON handling.
+- Item creation and validation.
+- Item retrieval.
+- Item updating and deletion.
+- Notification retrieval.
+- Notification read-status updates.
+- Backend error handling.
+
+The item and notification test suites use mocked database models. They do not represent a full live MongoDB integration test.
+
+### Frontend Quality Checks
+
+Run these commands from the client directory:
+
+```bash
+npm run lint
+npm run build
+```
+
+Both linting and production build checks passed during the latest implementation verification.
+
+## 9. Code0 AI-Assisted Development Experience
+
+Code0 was used as an AI development assistant to review the application, identify potential issues, suggest improvements, and implement selected changes.
+
+### 9.1 Application Architecture Review
+
+Reviewed the overall application structure, including frontend components, backend controllers, database models, API routes, and application workflows.
+
+![Architecture Review](screenshots/code0/architecture-review.png)
+
+### 9.2 Backend API and Security Review
+
+Reviewed backend validation, API error handling, item update operations, notification management, and request handling.
+
+![Backend Review](screenshots/code0/backend-review.png)
+
+### 9.3 React Frontend Review
+
+Reviewed frontend components and identified improvements related to inventory search, notification updates, browser notifications, API configuration, loading states, and accessibility.
+
+![Frontend Review](screenshots/code0/frontend-review.png)
+
+### 9.4 Implementation Plan
+
+Code0 proposed and implemented selected backend and frontend improvements through structured implementation tasks.
+
+![Implementation Plan](screenshots/code0/implementation-plan.png)
+
+### 9.5 Testing and Debugging Review
+
+Reviewed the existing automated tests, identified missing test scenarios, and expanded backend test coverage.
+
+![Testing Results](screenshots/code0/testing-results.png)
+
+### Implemented AI-Assisted Improvements
+
+- Improved item update validation and backend error handling.
+- Added notification cleanup when inventory items are deleted or their expiry details change.
+- Added notification ID validation.
+- Expanded backend automated test coverage.
+- Centralized expiry-date calculations into a reusable utility.
+- Configured the frontend API base URL using an environment variable.
+- Improved inventory search and automatic notification badge updates.
+- Improved browser notification handling.
+- Added request handling improvements to prevent stale responses.
+- Improved loading feedback and accessibility.
+
+Code0 suggestions were reviewed, and selected changes were implemented and tested. Manual browser verification was also performed.
+
+## 10. Database
 
 ExpiryAlert uses MongoDB Atlas to store inventory items and notification records.
 
-The Item collection stores product information such as item name, category, quantity, purchase date, expiry date, and reminder days.
+### Item Collection
 
-The Notification collection stores expiry alerts, notification messages, expiry dates, and read status.
+Stores product information such as:
 
-## Future Enhancements
+- Item name
+- Category
+- Quantity
+- Purchase date
+- Expiry date
+- Reminder days
+- Notes
 
-- User authentication and authorization
-- Email and SMS expiry reminders
-- Advanced inventory analytics
-- Export inventory reports
-- Background notification scheduling
+### Notification Collection
 
-## Author
+Stores notification information such as:
+
+- Item reference
+- Item name
+- Notification type
+- Notification message
+- Expiry date
+- Days remaining
+- Read status
+
+## 11. Future Enhancements
+
+- User authentication and authorization.
+- Email and SMS expiry reminders.
+- Background notification scheduling.
+- Advanced inventory analytics.
+- Export inventory reports.
+
+## 12. Author
 
 **Sankuri Jeya Sanjana**
 
 B.Tech – Computer Science and Engineering
+College: SRK Institute of Technology, Vijayawada, AP
+Training Institute: Codegnan – Java Full Stack Training
 
-**GitHub:** https://github.com/in/SankuriJeyaSanjana
+**GitHub:** https://github.com/SankuriJeyaSanjana
 
-**LinkedIn:** https://linkedin.com/in/sankuri-jeya-sanjana-88023b279
+**LinkedIn:** https://www.linkedin.com/in/sankuri-jeya-sanjana-88023b279
 
 Developed as a MERN Stack Full-Stack Development Technical Assignment.

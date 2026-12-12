@@ -12,15 +12,20 @@ function App() {
   return (
     <BrowserRouter>
       <div className="app-container">
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
         <Sidebar />
         <div className="main-content">
           <Navbar />
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/items" element={<Items />} />
-            <Route path="/add-item" element={<AddItem />} />
-            <Route path="/notifications" element={<Notifications />} />
-          </Routes>
+          <main id="main-content">
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/items" element={<Items />} />
+              <Route path="/add-item" element={<AddItem />} />
+              <Route path="/notifications" element={<Notifications />} />
+            </Routes>
+          </main>
         </div>
       </div>
     </BrowserRouter>

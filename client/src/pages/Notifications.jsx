@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   CheckCheck,
@@ -15,29 +15,91 @@ function Notifications() {
   const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+  const notificationsRequest = useRef({ controller: null, id: 0 });
 
   // Fetch notifications from MongoDB
   const fetchNotifications = async () => {
+    notificationsRequest.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = notificationsRequest.current.id + 1;
+    notificationsRequest.current = { controller, id: requestId };
+
     try {
+      setLoading(true);
       setError("");
+      const response = await API.get("/notifications", {
+        signal: controller.signal,
+      });
 
-      const response = await API.get("/notifications");
-
-      setNotifications(response.data.data || []);
+      if (notificationsRequest.current.id === requestId) {
+        setNotifications(response.data.data || []);
+      }
     } catch (err) {
-      console.error("Notification loading error:", err);
-      setError("Unable to load notifications. Please try again.");
+      if (err.code !== "ERR_CANCELED") {
+        console.error("Notification loading error:", err);
+        if (notificationsRequest.current.id === requestId) {
+          setError(
+            err.response?.data?.message ||
+              "Unable to load notifications. Please try again."
+          );
+        }
+      }
     } finally {
-      setLoading(false);
+      if (notificationsRequest.current.id === requestId) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchNotifications();
+    const controller = new AbortController();
+    const requestId = notificationsRequest.current.id + 1;
+    notificationsRequest.current = { controller, id: requestId };
+
+    const loadNotifications = async () => {
+      try {
+        const response = await API.get("/notifications", {
+          signal: controller.signal,
+        });
+
+        if (notificationsRequest.current.id === requestId) {
+          setNotifications(response.data.data || []);
+        }
+      } catch (fetchError) {
+        if (
+          fetchError.code !== "ERR_CANCELED" &&
+          notificationsRequest.current.id === requestId
+        ) {
+          console.error("Notification loading error:", fetchError);
+          setError(
+            fetchError.response?.data?.message ||
+              "Unable to load notifications. Please try again."
+          );
+        }
+      } finally {
+        if (notificationsRequest.current.id === requestId) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadNotifications();
+
+    return () => {
+      notificationsRequest.current.controller?.abort();
+      if (notificationsRequest.current.id === requestId) {
+        notificationsRequest.current.id += 1;
+      }
+    };
   }, []);
 
   // Mark one notification as read
   const markAsRead = async (id) => {
+    setError("");
+    setUpdatingId(id);
+
     try {
       await API.patch(`/notifications/${id}/read`);
 
@@ -52,12 +114,19 @@ function Notifications() {
       window.dispatchEvent(new Event("expiryNotificationsUpdated"));
     } catch (err) {
       console.error("Unable to mark notification as read:", err);
-      setError("Unable to update notification.");
+      setError(
+        err.response?.data?.message || "Unable to update notification."
+      );
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   // Mark all notifications as read
   const markAllAsRead = async () => {
+    setError("");
+    setUpdating(true);
+
     try {
       await API.patch("/notifications/read-all");
 
@@ -71,7 +140,11 @@ function Notifications() {
       window.dispatchEvent(new Event("expiryNotificationsUpdated"));
     } catch (err) {
       console.error("Unable to mark all notifications as read:", err);
-      setError("Unable to update notifications.");
+      setError(
+        err.response?.data?.message || "Unable to update notifications."
+      );
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -86,7 +159,7 @@ function Notifications() {
   ).length;
 
   if (loading) {
-    return <div className="page-container">Loading notifications...</div>;
+    return <div className="page-container" role="status">Loading notifications...</div>;
   }
 
   return (
@@ -99,15 +172,23 @@ function Notifications() {
 
         <button
           className="mark-all-btn"
+          type="button"
           onClick={markAllAsRead}
-          disabled={unreadCount === 0}
+          disabled={unreadCount === 0 || updating || updatingId !== null}
         >
           <CheckCheck size={18} />
-          Mark All as Read
+          {updating ? "Updating..." : "Mark All as Read"}
         </button>
       </div>
 
-      {error && <p className="error-message">{error}</p>}
+      {error && (
+        <div className="error-message" role="alert">
+          {error}
+          <button type="button" onClick={fetchNotifications} disabled={loading}>
+            {loading ? "Retrying..." : "Retry"}
+          </button>
+        </div>
+      )}
 
       <div className="notification-summary">
         <div>
@@ -128,6 +209,8 @@ function Notifications() {
           <button
             key={option}
             className={filter === option ? "active" : ""}
+            type="button"
+            aria-pressed={filter === option}
             onClick={() => setFilter(option)}
           >
             {option}
@@ -184,11 +267,14 @@ function Notifications() {
               {!notification.isRead && (
                 <button
                   className="mark-read-btn"
+                  type="button"
                   onClick={() => markAsRead(notification._id)}
                   title="Mark as read"
+                  aria-label={`Mark ${notification.itemName} as read`}
+                  disabled={updating || updatingId === notification._id}
                 >
                   <Check size={18} />
-                  Mark Read
+                  {updatingId === notification._id ? "Updating..." : "Mark Read"}
                 </button>
               )}
             </div>

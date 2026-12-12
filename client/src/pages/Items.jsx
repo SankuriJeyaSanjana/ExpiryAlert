@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Trash2,
   RefreshCw,
@@ -8,71 +8,112 @@ import {
   Search,
   Filter,
 } from "lucide-react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import API from "../services/api";
+import { getExpiryStatus } from "../utils/expiry";
 
 function Items() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingItem, setEditingItem] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState(
+    location.state?.successMessage || ""
+  );
+  const itemsRequest = useRef({ controller: null, id: 0 });
 
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const searchTerm = searchParams.get("search") || "";
 
-  // Calculate days remaining
-  const getDaysLeft = (expiryDate) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+  const updateSearchTerm = (value) => {
+    const nextParams = new URLSearchParams(searchParams);
 
-    const expiry = new Date(expiryDate);
-    expiry.setHours(0, 0, 0, 0);
-
-    return Math.ceil(
-      (expiry - today) / (1000 * 60 * 60 * 24)
-    );
-  };
-
-  // Get expiry status
-  const getExpiryStatus = (expiryDate) => {
-    const daysLeft = getDaysLeft(expiryDate);
-
-    if (daysLeft < 0) {
-      return {
-        label: "Expired",
-        className: "status-expired",
-      };
+    if (value) {
+      nextParams.set("search", value);
+    } else {
+      nextParams.delete("search");
     }
 
-    if (daysLeft <= 7) {
-      return {
-        label: "Expiring Soon",
-        className: "status-soon",
-      };
-    }
-
-    return {
-      label: "Safe",
-      className: "status-safe",
-    };
+    setSearchParams(nextParams, { replace: true });
   };
 
   // Fetch items
   const fetchItems = async () => {
+    itemsRequest.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = itemsRequest.current.id + 1;
+    itemsRequest.current = { controller, id: requestId };
+
     try {
       setLoading(true);
-      const response = await API.get("/items");
-      setItems(response.data.data || []);
+      setError("");
+      const response = await API.get("/items", {
+        signal: controller.signal,
+      });
+
+      if (itemsRequest.current.id === requestId) {
+        setItems(response.data.data || []);
+      }
     } catch (error) {
-      console.error("Error fetching items:", error);
-      alert("Unable to fetch items.");
+      if (error.code !== "ERR_CANCELED") {
+        console.error("Error fetching items:", error);
+        if (itemsRequest.current.id === requestId) {
+          setError(
+            error.response?.data?.message || "Unable to fetch items."
+          );
+        }
+      }
     } finally {
-      setLoading(false);
+      if (itemsRequest.current.id === requestId) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchItems();
+    const controller = new AbortController();
+    const requestId = itemsRequest.current.id + 1;
+    itemsRequest.current = { controller, id: requestId };
+
+    const loadItems = async () => {
+      try {
+        const response = await API.get("/items", {
+          signal: controller.signal,
+        });
+
+        if (itemsRequest.current.id === requestId) {
+          setItems(response.data.data || []);
+        }
+      } catch (fetchError) {
+        if (
+          fetchError.code !== "ERR_CANCELED" &&
+          itemsRequest.current.id === requestId
+        ) {
+          console.error("Error fetching items:", fetchError);
+          setError(
+            fetchError.response?.data?.message || "Unable to fetch items."
+          );
+        }
+      } finally {
+        if (itemsRequest.current.id === requestId) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadItems();
+
+    return () => {
+      itemsRequest.current.controller?.abort();
+      if (itemsRequest.current.id === requestId) {
+        itemsRequest.current.id += 1;
+      }
+    };
   }, []);
 
   // Search and category filtering
@@ -90,7 +131,7 @@ function Items() {
 
   // Clear filters
   const clearFilters = () => {
-    setSearchTerm("");
+    updateSearchTerm("");
     setSelectedCategory("All");
   };
 
@@ -122,9 +163,11 @@ function Items() {
   // Update item
   const updateItem = async (e) => {
     e.preventDefault();
+    setError("");
+    setFeedback("");
 
     if (!editForm.itemName.trim()) {
-      alert("Please enter an item name.");
+      setError("Please enter an item name.");
       return;
     }
 
@@ -132,7 +175,7 @@ function Items() {
       !Number.isInteger(Number(editForm.quantity)) ||
       Number(editForm.quantity) < 1
     ) {
-      alert("Quantity must be a whole number greater than zero.");
+      setError("Quantity must be a whole number greater than zero.");
       return;
     }
 
@@ -141,7 +184,7 @@ function Items() {
       !editForm.expiryDate ||
       editForm.expiryDate <= editForm.purchaseDate
     ) {
-      alert("Expiry date must be after purchase date.");
+      setError("Expiry date must be after purchase date.");
       return;
     }
 
@@ -170,10 +213,12 @@ function Items() {
       );
 
       setEditingItem(null);
-      alert("Item updated successfully!");
+      window.dispatchEvent(new Event("expiryNotificationsUpdated"));
+      setFeedback("Item updated successfully.");
     } catch (error) {
       console.error("Update error:", error);
-      alert(
+      setError(
+        error.response?.data?.errors?.join(" ") ||
         error.response?.data?.message ||
         "Unable to update item."
       );
@@ -184,6 +229,8 @@ function Items() {
 
   // Delete item
   const deleteItem = async (id) => {
+    setError("");
+    setFeedback("");
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this item?"
     );
@@ -191,6 +238,7 @@ function Items() {
     if (!confirmDelete) return;
 
     try {
+      setDeletingId(id);
       await API.delete(`/items/${id}`);
 
       setItems((prevItems) =>
@@ -200,9 +248,16 @@ function Items() {
       if (editingItem?._id === id) {
         setEditingItem(null);
       }
+      window.dispatchEvent(new Event("expiryNotificationsUpdated"));
+      setFeedback("Item deleted successfully.");
     } catch (error) {
       console.error("Delete error:", error);
-      alert("Unable to delete item.");
+      setError(
+        error.response?.data?.errors?.join(" ") ||
+        error.response?.data?.message || "Unable to delete item."
+      );
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -216,6 +271,7 @@ function Items() {
         </div>
 
         <button
+          type="button"
           className="refresh-btn"
           onClick={fetchItems}
           disabled={loading}
@@ -224,6 +280,13 @@ function Items() {
           {loading ? "Loading..." : "Refresh"}
         </button>
       </div>
+
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {feedback && (
+        <p className="success-message" role="status">
+          {feedback}
+        </p>
+      )}
 
       {/* Edit Item Form */}
       {editingItem && (
@@ -236,6 +299,7 @@ function Items() {
               className="delete-btn"
               onClick={() => setEditingItem(null)}
               title="Close"
+              aria-label="Close edit form"
             >
               <X size={18} />
             </button>
@@ -385,10 +449,9 @@ function Items() {
             <input
               type="text"
               placeholder="Search by item name..."
+              aria-label="Search items by name"
               value={searchTerm}
-              onChange={(e) =>
-                setSearchTerm(e.target.value)
-              }
+              onChange={(e) => updateSearchTerm(e.target.value)}
             />
           </div>
 
@@ -397,6 +460,7 @@ function Items() {
 
             <select
               value={selectedCategory}
+              aria-label="Filter inventory by category"
               onChange={(e) =>
                 setSelectedCategory(e.target.value)
               }
@@ -443,9 +507,7 @@ function Items() {
 
               <tbody>
                 {filteredItems.map((item) => {
-                  const status = getExpiryStatus(
-                    item.expiryDate
-                  );
+                  const status = getExpiryStatus(item);
 
                   return (
                     <tr key={item._id}>
@@ -479,6 +541,7 @@ function Items() {
                             className="edit-btn"
                             onClick={() => startEditing(item)}
                             title="Edit item"
+                            aria-label={`Edit ${item.itemName}`}
                           >
                             <Pencil size={18} />
                           </button>
@@ -487,8 +550,12 @@ function Items() {
                             className="delete-btn"
                             onClick={() => deleteItem(item._id)}
                             title="Delete item"
+                            aria-label={`Delete ${item.itemName}`}
+                            disabled={deletingId !== null}
                           >
-                            <Trash2 size={18} />
+                            {deletingId === item._id
+                              ? "Deleting..."
+                              : <Trash2 size={18} />}
                           </button>
                         </div>
                       </td>

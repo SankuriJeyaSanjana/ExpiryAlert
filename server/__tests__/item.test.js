@@ -1,8 +1,10 @@
 
 jest.mock("../models/Item");
+jest.mock("../models/Notification");
 
 const request = require("supertest");
 const Item = require("../models/Item");
+const Notification = require("../models/Notification");
 const app = require("../app");
 
 describe("ExpiryAlert Items API", () => {
@@ -93,6 +95,8 @@ describe("ExpiryAlert Items API", () => {
 
   // Test 6: Update an item successfully
   test("PUT /api/items/:id should update an item successfully", async () => {
+    Item.findById.mockResolvedValue(validItem);
+
     const updatedItem = {
       _id: "507f1f77bcf86cd799439011",
       ...validItem,
@@ -111,19 +115,62 @@ describe("ExpiryAlert Items API", () => {
     expect(response.body.data.quantity).toBe(5);
   });
 
-  // Test 7: Delete an item successfully
-  test("DELETE /api/items/:id should delete an item successfully", async () => {
-    Item.findByIdAndDelete.mockResolvedValue({
-      _id: "507f1f77bcf86cd799439011",
-      itemName: "Test Paracetamol",
-    });
+  test("PUT /api/items/:id should validate the complete updated item", async () => {
+    Item.findById.mockResolvedValue(validItem);
 
     const response = await request(app)
-      .delete("/api/items/507f1f77bcf86cd799439011");
+      .put("/api/items/507f1f77bcf86cd799439011")
+      .send({ purchaseDate: "2028-01-01" });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.errors).toContain(
+      "Expiry date must be after purchase date."
+    );
+    expect(Item.findByIdAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test("PUT /api/items/:id should return 404 when the item does not exist", async () => {
+    Item.findById.mockResolvedValue(null);
+
+    const response = await request(app)
+      .put("/api/items/507f1f77bcf86cd799439011")
+      .send({ quantity: 3 });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.body.message).toBe("Item not found.");
+  });
+
+  test("GET /api/items should not expose database errors", async () => {
+    Item.find.mockImplementation(() => {
+      throw new Error("private database details");
+    });
+
+    const response = await request(app).get("/api/items");
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toHaveProperty("error");
+    expect(JSON.stringify(response.body)).not.toContain(
+      "private database details"
+    );
+  });
+
+  // Test 7: Delete an item successfully
+  test("DELETE /api/items/:id should delete an item successfully", async () => {
+    const itemId = "507f1f77bcf86cd799439011";
+
+    Item.findByIdAndDelete.mockResolvedValue({
+      _id: itemId,
+      itemName: "Test Paracetamol",
+    });
+    Notification.deleteMany.mockResolvedValue({ deletedCount: 1 });
+
+    const response = await request(app)
+      .delete(`/api/items/${itemId}`);
 
     expect(response.statusCode).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.message).toBe("Item deleted successfully.");
     expect(Item.findByIdAndDelete).toHaveBeenCalled();
+    expect(Notification.deleteMany).toHaveBeenCalledWith({ item: itemId });
   });
 });

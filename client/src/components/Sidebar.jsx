@@ -18,18 +18,18 @@ function Sidebar() {
 
       <p className="menu-heading">MAIN MENU</p>
 
-      <nav>
-        <NavLink to="/" end className="nav-link">
+      <nav aria-label="Main navigation">
+        <NavLink to="/" end className="nav-link" aria-label="Dashboard">
           <LayoutDashboard size={20} />
           <span>Dashboard</span>
         </NavLink>
 
-        <NavLink to="/items" className="nav-link">
+        <NavLink to="/items" className="nav-link" aria-label="Inventory">
           <Package size={20} />
-          <span>My Items</span>
+          <span>Inventory</span>
         </NavLink>
 
-        <NavLink to="/add-item" className="nav-link">
+        <NavLink to="/add-item" className="nav-link" aria-label="Add New Item">
           <PlusCircle size={20} />
           <span>Add New Item</span>
         </NavLink>

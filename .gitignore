@@ -16,3 +16,5 @@ npm-debug.log*
 # System files
 .DS_Store
 Thumbs.db
+# Local AI development files
+.code0/

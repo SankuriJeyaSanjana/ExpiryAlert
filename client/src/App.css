@@ -22,6 +22,31 @@ button {
   cursor: pointer;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(112, 86, 216, 0.45);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 20;
+  top: 10px;
+  left: 10px;
+  padding: 10px 14px;
+  transform: translateY(-150%);
+  border-radius: 8px;
+  background: #171c35;
+  color: #ffffff;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 /* Main Layout */
 .app-container {
   display: flex;
@@ -135,6 +160,12 @@ button {
   padding: 12px 15px;
   border-radius: 9px;
   border: 1px solid #e5e7eb;
+}
+
+.search-box:focus-within,
+.items-search:focus-within {
+  border-color: #7056d8;
+  box-shadow: 0 0 0 3px rgba(112, 86, 216, 0.15);
 }
 
 .search-box input {
@@ -546,6 +577,15 @@ td {
 .form-error {
   background: #ffe5e5;
   color: #c53030;
+  padding: 12px 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.success-message {
+  background: #dcf8e9;
+  color: #168653;
   padding: 12px 15px;
   border-radius: 8px;
   margin-bottom: 20px;
